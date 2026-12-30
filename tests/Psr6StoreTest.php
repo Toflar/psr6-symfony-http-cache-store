@@ -362,6 +362,25 @@ class Psr6StoreTest extends TestCase
         $this->assertSame($cacheKeyHttps, $cacheKeyHttp);
     }
 
+    public function testQueryResponsesAreIsolatedByMethodAndBody(): void
+    {
+        $request = Request::create('/search', 'QUERY', content: 'abc');
+        $this->store->write($request, (new Response('result'))->setMaxAge(600));
+
+        $this->assertNull($this->store->lookup(Request::create('/search')));
+        $this->assertNull($this->store->lookup(Request::create('/search', 'QUERY', content: 'xyz')));
+        $this->assertNull($this->store->lookup(Request::create('/searcha', 'QUERY', content: 'bc')));
+        $this->assertSame('result', $this->store->lookup(Request::create('/search', 'QUERY', content: 'abc'))?->getContent());
+    }
+
+    public function testEmptyQueryBodyHasADifferentCacheKeyFromGet(): void
+    {
+        $this->assertNotSame(
+            $this->store->getCacheKey(Request::create('/')),
+            $this->store->getCacheKey(Request::create('/', 'QUERY', content: ''))
+        );
+    }
+
     public function testDebugInfoIsAdded(): void
     {
         $request = Request::create('https://foobar.com/');

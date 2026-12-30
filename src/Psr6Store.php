@@ -327,10 +327,14 @@ class Psr6Store implements Psr6StoreInterface, ClearableInterface
     public function getCacheKey(Request $request): string
     {
         // Strip scheme to treat https and http the same
-        $uri = $request->getUri();
-        $uri = substr($uri, \strlen($request->getScheme().'://'));
+        $key = substr($request->getUri(), \strlen($request->getScheme().'://'));
 
-        return 'md'.hash($this->hashAlgorithm, $uri);
+        if ('QUERY' === $request->getMethod()) {
+            // Separate the URI and body to prevent collisions at their boundary
+            $key .= "\0".$request->getContent();
+        }
+
+        return 'md'.hash($this->hashAlgorithm, $key);
     }
 
     /**
